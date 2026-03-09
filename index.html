@@ -1,0 +1,433 @@
+```html
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>ULTIMATE RPG</title>
+
+<style>
+
+body{
+background:black;
+color:white;
+font-family:monospace;
+text-align:center;
+}
+
+canvas{
+border:3px solid white;
+background:#111;
+}
+
+button{
+margin:4px;
+padding:6px;
+}
+
+</style>
+
+</head>
+<body>
+
+<h1>ULTIMATE RPG</h1>
+
+<canvas id="game" width="900" height="450"></canvas>
+
+<div>
+
+HP <span id="hp"></span>
+MP <span id="mp"></span>
+LV <span id="lv"></span>
+EXP <span id="exp"></span>
+GOLD <span id="gold"></span>
+ATK <span id="atk"></span>
+
+</div>
+
+<div id="commands"></div>
+
+<p id="text"></p>
+
+<script>
+
+const canvas=document.getElementById("game")
+const ctx=canvas.getContext("2d")
+
+let keys={}
+
+document.addEventListener("keydown",e=>keys[e.key]=true)
+document.addEventListener("keyup",e=>keys[e.key]=false)
+
+let player={
+x:100,
+y:350,
+hp:120,
+mp:40,
+lv:1,
+exp:0,
+gold:50,
+atk:12,
+pot:3
+}
+
+let camera=0
+
+let battle=false
+let shop=false
+let dungeon=false
+
+let currentEnemy=null
+let defending=false
+
+const shopX=2000
+const dungeonX=4000
+
+const enemyTypes=[
+
+{name:"スライム",face:"(・ω・)",hp:30,atk:6,exp:10,gold:5},
+{name:"ゴブリン",face:"(｀Д´)",hp:60,atk:10,exp:20,gold:10},
+{name:"オーク",face:"(ﾟдﾟ)",hp:90,atk:14,exp:35,gold:15},
+{name:"ドラゴン",face:"(ง🔥Д🔥)ง",hp:200,atk:25,exp:80,gold:40}
+
+]
+
+let enemies=[]
+
+for(let i=0;i<40;i++){
+
+let e=JSON.parse(JSON.stringify(
+enemyTypes[Math.floor(Math.random()*enemyTypes.length)]
+))
+
+e.x=400+i*200
+e.y=350
+
+enemies.push(e)
+
+}
+
+let chests=[]
+
+for(let i=0;i<20;i++){
+
+chests.push({
+x:600+i*400,
+y:350,
+gold:Math.floor(Math.random()*60)+20
+})
+
+}
+
+function updateUI(){
+
+hp.textContent=player.hp
+mp.textContent=player.mp
+lv.textContent=player.lv
+exp.textContent=player.exp
+gold.textContent=player.gold
+atk.textContent=player.atk
+
+}
+
+function startBattle(enemy){
+
+battle=true
+currentEnemy=enemy
+
+commands.innerHTML=`
+
+<button onclick="attack()">攻撃</button>
+<button onclick="magic()">魔法</button>
+<button onclick="defend()">防御</button>
+<button onclick="potion()">ポーション</button>
+
+`
+
+text.textContent=enemy.name+" "+enemy.face+" が現れた！"
+
+}
+
+function attack(){
+
+let dmg=player.atk+Math.floor(Math.random()*6)
+
+currentEnemy.hp-=dmg
+
+text.textContent="攻撃 "+dmg
+
+enemyTurn()
+
+}
+
+function magic(){
+
+if(player.mp<5)return
+
+player.mp-=5
+
+let dmg=30+Math.floor(Math.random()*15)
+
+currentEnemy.hp-=dmg
+
+text.textContent="🔥ファイア "+dmg
+
+enemyTurn()
+
+}
+
+function defend(){
+
+defending=true
+text.textContent="防御"
+
+enemyTurn()
+
+}
+
+function potion(){
+
+player.hp+=40
+text.textContent="回復"
+
+enemyTurn()
+
+}
+
+function enemyTurn(){
+
+if(currentEnemy.hp<=0){
+
+player.exp+=currentEnemy.exp
+player.gold+=currentEnemy.gold
+
+enemies.splice(enemies.indexOf(currentEnemy),1)
+
+battle=false
+commands.innerHTML=""
+
+levelUp()
+
+updateUI()
+
+return
+
+}
+
+let dmg=currentEnemy.atk
+
+if(defending)dmg=Math.floor(dmg/2)
+
+player.hp-=dmg
+defending=false
+
+if(player.hp<=0){
+
+alert("GAME OVER")
+location.reload()
+
+}
+
+updateUI()
+
+}
+
+function levelUp(){
+
+if(player.exp>=player.lv*60){
+
+player.lv++
+player.hp+=40
+player.mp+=15
+player.atk+=6
+
+text.textContent="LEVEL UP!"
+
+}
+
+}
+
+function openShop(){
+
+shop=true
+
+commands.innerHTML=`
+
+<button onclick="buyZan()">斬魄刀 100G</button>
+<button onclick="buyWado()">和道一文字 300G</button>
+<button onclick="leaveShop()">店を出る</button>
+
+`
+
+text.textContent="武具屋へようこそ"
+
+}
+
+function buyZan(){
+
+if(player.gold>=100){
+
+player.gold-=100
+player.atk+=10
+
+text.textContent="斬魄刀を買った"
+
+updateUI()
+
+}
+
+}
+
+function buyWado(){
+
+if(player.gold>=300){
+
+player.gold-=300
+player.atk+=25
+
+text.textContent="和道一文字を買った"
+
+updateUI()
+
+}
+
+}
+
+function leaveShop(){
+
+shop=false
+commands.innerHTML=""
+
+}
+
+function enterDungeon(){
+
+dungeon=true
+
+text.textContent="ダンジョンに入った！敵が強くなる"
+
+}
+
+function update(){
+
+if(battle||shop)return
+
+if(keys["ArrowRight"])player.x+=4
+if(keys["ArrowLeft"])player.x-=4
+
+camera=player.x-200
+
+if(Math.abs(player.x-shopX)<40){
+openShop()
+}
+
+if(Math.abs(player.x-dungeonX)<40){
+enterDungeon()
+}
+
+enemies.forEach(e=>{
+
+if(Math.abs(player.x-e.x)<30){
+
+if(dungeon){
+e.atk+=5
+e.hp+=30
+}
+
+startBattle(e)
+
+}
+
+})
+
+chests.forEach(c=>{
+
+if(Math.abs(player.x-c.x)<30){
+
+player.gold+=c.gold
+
+text.textContent="宝箱! +"+c.gold+"G"
+
+c.x=-9999
+
+updateUI()
+
+}
+
+})
+
+}
+
+function drawWorld(){
+
+ctx.clearRect(0,0,900,450)
+
+ctx.fillStyle="green"
+ctx.fillRect(0,380,6000,120)
+
+ctx.fillStyle="cyan"
+ctx.fillRect(player.x-camera,player.y,30,30)
+
+ctx.fillStyle="white"
+ctx.font="16px monospace"
+
+enemies.forEach(e=>{
+ctx.fillText(e.face,e.x-camera,e.y)
+})
+
+ctx.fillStyle="yellow"
+
+chests.forEach(c=>{
+ctx.fillRect(c.x-camera,c.y,20,20)
+})
+
+ctx.fillStyle="orange"
+
+ctx.fillRect(shopX-camera,340,40,40)
+ctx.fillText("店",shopX-camera,330)
+
+ctx.fillStyle="purple"
+
+ctx.fillRect(dungeonX-camera,340,40,40)
+ctx.fillText("D",dungeonX-camera,330)
+
+}
+
+function drawBattle(){
+
+ctx.clearRect(0,0,900,450)
+
+ctx.fillStyle="white"
+ctx.font="40px monospace"
+
+ctx.fillText(currentEnemy.face,650,250)
+
+ctx.font="16px monospace"
+ctx.fillText(currentEnemy.name,650,200)
+
+ctx.fillStyle="cyan"
+ctx.fillRect(150,260,60,60)
+
+}
+
+function loop(){
+
+update()
+
+if(battle){
+drawBattle()
+}else{
+drawWorld()
+}
+
+requestAnimationFrame(loop)
+
+}
+
+updateUI()
+loop()
+
+</script>
+
+</body>
+</html>
+```
